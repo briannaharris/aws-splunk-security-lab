@@ -1,0 +1,62 @@
+<dashboard version="1.1" theme="dark">
+  <label>AWS Security Monitoring</label>
+  <description>CloudTrail, VPC Flow Logs, ALB and GuardDuty, last 7 days (rebuilt from saved SPL)</description>
+  <row>
+    <panel><title>AUTH - Root activity (should be 0)</title>
+      <single><search><query>index=aws sourcetype=aws:cloudtrail userIdentity.type=Root | stats count</query><earliest>-7d@h</earliest><latest>now</latest></search></single>
+    </panel>
+    <panel><title>AUTH - Console logins by result</title>
+      <table><search><query>index=aws sourcetype=aws:cloudtrail eventName=ConsoleLogin
+| eval result='responseElements.ConsoleLogin', mfa='additionalEventData.MFAUsed'
+| fillnull value="-" result mfa userIdentity.arn
+| stats count by result, mfa, userIdentity.arn, sourceIPAddress</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+  </row>
+  <row>
+    <panel><title>API - Activity over time</title>
+      <chart><search><query>index=aws sourcetype=aws:cloudtrail | timechart count by eventSource limit=10</query><earliest>-7d@h</earliest><latest>now</latest></search>
+        <option name="charting.chart">line</option></chart>
+    </panel>
+    <panel><title>API - Access denied</title>
+      <table><search><query>index=aws sourcetype=aws:cloudtrail errorCode IN ("AccessDenied","*UnauthorizedOperation") NOT sourceIPAddress="*.amazonaws.com"
+| fillnull value="-" userIdentity.arn
+| stats count, values(eventName) as actions by userIdentity.arn, sourceIPAddress
+| sort -count</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+  </row>
+  <row>
+    <panel><title>NET - ALB status codes over time</title>
+      <chart><search><query>index=aws sourcetype=aws:elb:accesslogs | timechart count by elb_status_code</query><earliest>-7d@h</earliest><latest>now</latest></search>
+        <option name="charting.chart">column</option><option name="charting.chart.stackMode">stacked</option></chart>
+    </panel>
+    <panel><title>API - High-risk changes</title>
+      <table><search><query>index=aws sourcetype=aws:cloudtrail eventName IN ("StopLogging","DeleteTrail","UpdateTrail","PutEventSelectors","DeleteFlowLogs","AttachRolePolicy","AttachUserPolicy","PutUserPolicy","CreateUser","CreateAccessKey","AuthorizeSecurityGroupIngress","PutBucketPolicy","DeleteBucketPolicy")
+| table _time, eventName, userIdentity.arn, sourceIPAddress
+| sort -_time</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+  </row>
+  <row>
+    <panel><title>NET - Rejected connections by source</title>
+      <table><search><query>index=aws sourcetype=aws:cloudwatchlogs:vpcflow action IN ("REJECT","blocked")
+| stats count as rejected by src_ip
+| sort -rejected</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+    <panel><title>NET - Possible port scans</title>
+      <table><search><query>index=aws sourcetype=aws:cloudwatchlogs:vpcflow action IN ("REJECT","blocked")
+| where cidrmatch("172.31.0.0/16", dest_ip) AND NOT cidrmatch("172.31.0.0/16", src_ip)
+| stats dc(dest_port) as ports_tried, count as attempts by src_ip
+| where ports_tried > 20
+| sort -ports_tried</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+  </row>
+  <row>
+    <panel><title>GD - Findings by severity</title>
+      <table><search><query>index=aws source="*lab-guard*"
+| spath
+| where isnotnull('detail.severity')
+| eval sev=case('detail.severity'>=7,"High",'detail.severity'>=4,"Medium",true(),"Low")
+| stats count by sev
+| eval order=case(sev="High",1,sev="Medium",2,true(),3) | sort order | fields - order</query><earliest>-7d@h</earliest><latest>now</latest></search></table>
+    </panel>
+  </row>
+</dashboard>
