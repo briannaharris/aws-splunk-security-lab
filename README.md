@@ -5,7 +5,7 @@ A hands-on cloud security monitoring lab I designed, built, attacked and investi
 ## Full guides (PDF)
 
 - [Step-by-step lab course (35 pages)](docs/AWS_Security_Monitoring_Lab_Course.pdf): build the whole lab in your own AWS account, one action per step.
-- [Full lab guide (122 pages)](docs/AWS_Splunk_Cloud_Security_Lab_Guide.pdf): the in-depth version with concepts, searches, detections, and the incident drill.
+- [Full lab guide (122 pages)](docs/AWS_Splunk_Cloud_Security_Lab_Guide (1).pdf): the in-depth version with concepts, searches, detections, and the incident drill.
 
 ![Lab architecture](images/architecture.png)
 
